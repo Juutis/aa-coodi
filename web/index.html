@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AA coodi -peli</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c0f1a; --paneeli: #141a2e; --reuna: #263154; --teksti: #eef2ff;
+    --himmea: #9fb0d8; --korostus: #ffd05a; --virhe: #ff6b7d; --ok: #68d89b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--teksti);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  h1 { font-size: 18px; margin: 0; }
+  header.ylapalkki { padding: 10px 16px; background: var(--paneeli);
+    border-bottom: 1px solid var(--reuna); display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header.ylapalkki .alaotsikko { color: var(--himmea); font-size: 13px; }
+  main { flex: 1; display: grid; grid-template-columns: 340px 1fr; gap: 0; min-height: 0; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+
+  .sivu { background: var(--paneeli); border-right: 1px solid var(--reuna);
+    padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .sivu h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--himmea); margin: 0 0 6px; }
+  textarea { width: 100%; min-height: 150px; resize: vertical; background: #0a0d18;
+    color: var(--teksti); border: 1px solid var(--reuna); border-radius: 8px;
+    padding: 10px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.45; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; }
+  .ensisijainen { background: var(--korostus); color: #0c0f1a; font-weight: 700;
+    padding: 10px 16px; }
+  .ensisijainen:hover { background: #ffdd80; }
+  .status { font-size: 12.5px; min-height: 18px; }
+  .status.virhe { color: var(--virhe); }
+  .status.ok { color: var(--ok); }
+  .naytelista { display: flex; flex-direction: column; gap: 6px; }
+  .nayte { text-align: left; background: #0f1426; border: 1px solid var(--reuna);
+    color: var(--teksti); padding: 9px 11px; border-radius: 8px; }
+  .nayte:hover { border-color: var(--korostus); }
+  .nayte b { display: block; font-size: 13px; }
+  .nayte span { display: block; font-size: 11.5px; color: var(--himmea); margin-top: 2px; }
+
+  .pelialue { display: flex; flex-direction: column; min-height: 0; }
+  .hud { display: flex; gap: 16px; align-items: center; padding: 8px 14px;
+    background: #10152a; border-bottom: 1px solid var(--reuna);
+    font-size: 14px; flex-wrap: wrap; }
+  .hud .kohta { color: var(--himmea); }
+  .hud .kohta b { color: var(--teksti); }
+  .hud .raha b { color: var(--korostus); }
+  .kangasalue { position: relative; flex: 1; min-height: 260px; background: #000; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .viesti { position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+    background: rgba(8,10,20,.82); padding: 20px; }
+  .viesti.nakyy { display: grid; }
+  .kortti { max-width: 460px; }
+  .kortti h2 { margin: 0 0 8px; font-size: 24px; }
+  .kortti p { margin: 6px 0; color: #c3cdeb; line-height: 1.5; white-space: pre-line; }
+  .ohje { font-size: 12px; color: #8a97c2; margin-top: 10px; }
+
+  #kosketus { position: absolute; left: 0; right: 0; bottom: 0; display: none;
+    justify-content: space-between; padding: 14px; pointer-events: none; }
+  #kosketus .ryhma { display: flex; gap: 12px; }
+  #kosketus b { pointer-events: auto; width: 60px; height: 60px; border-radius: 50%;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
+    display: grid; place-items: center; font-size: 24px; user-select: none; }
+  @media (pointer: coarse) { #kosketus { display: flex; } }
+
+  .konsoli { border-top: 1px solid var(--reuna); background: var(--paneeli);
+    display: flex; flex-direction: column; max-height: 230px; }
+  .konsoli .otsikko { padding: 6px 12px; font-size: 12px; color: var(--himmea);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pikanapit { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pikanapit button { background: #0f1426; border: 1px solid var(--reuna); color: var(--himmea);
+    font-size: 11px; padding: 3px 8px; border-radius: 6px; }
+  .pikanapit button:hover { color: var(--teksti); border-color: var(--korostus); }
+  #loki { flex: 1; overflow-y: auto; padding: 8px 12px; margin: 0;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; }
+  #loki .rivi { white-space: pre-wrap; }
+  #loki .v { color: var(--virhe); }
+  #loki .kaiku { color: var(--korostus); }
+  #loki .sys { color: var(--himmea); }
+  .syote { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--reuna); }
+  .syote input { flex: 1; background: #0a0d18; color: var(--teksti);
+    border: 1px solid var(--reuna); border-radius: 8px; padding: 9px 10px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+  .syote button { background: var(--korostus); color: #0c0f1a; font-weight: 700; padding: 0 16px; }
+</style>
+</head>
+<body>
+<header class="ylapalkki">
+  <h1>AA coodi -peli</h1>
+  <span class="alaotsikko">Kirjoita peli AA coodilla, käynnistä se, ja ohjaa Akurobottia pelin sisäisellä konsolilla.</span>
+</header>
+
+<main>
+  <aside class="sivu">
+    <div>
+      <h2>Pelin coodi (Cr-peli)</h2>
+      <textarea id="coodi" spellcheck="false"></textarea>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="ensisijainen" id="kaynnista">Käynnistä peli ▶</button>
+    </div>
+    <div class="status" id="status"></div>
+    <div>
+      <h2>Valmiit pelit</h2>
+      <div class="naytelista" id="naytelista"></div>
+    </div>
+  </aside>
+
+  <section class="pelialue">
+    <div class="hud" id="hud">
+      <span class="kohta">❤ <b id="hudHp">3</b></span>
+      <span class="kohta raha">Raha: <b id="hudRaha">0</b> €</span>
+      <span class="kohta"><b id="hudTaso">—</b></span>
+      <span class="kohta" id="hudViholliset"></span>
+      <span class="kohta" id="hudBos"></span>
+    </div>
+
+    <div class="kangasalue">
+      <canvas id="cv"></canvas>
+      <div class="viesti" id="viesti">
+        <div class="kortti">
+          <h2 id="vOtsikko"></h2>
+          <p id="vTeksti"></p>
+          <button class="ensisijainen" id="vNappi">Aloita</button>
+          <div class="ohje">Liiku: ← → tai A/D · Hyppää: ↑ / W / väli · Tai ohjaa konsolilla alla.</div>
+        </div>
+      </div>
+      <div id="kosketus">
+        <div class="ryhma"><b data-nap="vasen">◀</b><b data-nap="oikea">▶</b></div>
+        <div class="ryhma"><b data-nap="hyppy">▲</b></div>
+      </div>
+    </div>
+
+    <div class="konsoli">
+      <div class="otsikko">
+        <span>Pelin sisäinen AA coodi -konsoli</span>
+        <span class="pikanapit" id="pikanapit"></span>
+      </div>
+      <div id="loki"></div>
+      <div class="syote">
+        <input id="syote" placeholder="esim: Ot-yhteys: Akurobotti. Akurobotti kävele pankille." autocomplete="off" spellcheck="false">
+        <button id="aja">Aja</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="aacoodi.js"></script>
+<script src="peli.js"></script>
+<script src="naytteet.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const cv = $("cv");
+  const tulkki = new AA.Tulkki();
+  let peli = null;
+  let nykyisetVinkit = [];
+
+  const kosketusNapit = Array.from(document.querySelectorAll("#kosketus b"));
+
+  function statusViesti(teksti, luokka) {
+    const el = $("status");
+    el.textContent = teksti || "";
+    el.className = "status" + (luokka ? " " + luokka : "");
+  }
+
+  function lokiin(teksti, luokka) {
+    const loki = $("loki");
+    const d = document.createElement("div");
+    d.className = "rivi" + (luokka ? " " + luokka : "");
+    d.textContent = teksti;
+    loki.appendChild(d);
+    loki.scrollTop = loki.scrollHeight;
+  }
+
+  function onState(s) {
+    $("hudHp").textContent = s.hp;
+    $("hudRaha").textContent = s.raha;
+    $("hudTaso").textContent = `Taso ${s.taso}/${s.tasoMaara}: ${s.tasoNimi}`;
+    $("hudViholliset").innerHTML = s.vihollisMaara
+      ? `Viholliset: <b>${s.viholliset}/${s.vihollisMaara}</b>` : "";
+    $("hudBos").innerHTML = s.bos !== null ? `Bossi: <b>${s.bos}/${s.bosMax}</b>` : "";
+  }
+
+  function onViesti(v) {
+    const laatikko = $("viesti");
+    if (!v) { laatikko.classList.remove("nakyy"); return; }
+    $("vOtsikko").textContent = v.otsikko;
+    $("vTeksti").textContent = v.teksti;
+    $("vNappi").textContent = v.nappi;
+    laatikko.classList.add("nakyy");
+  }
+
+  $("vNappi").addEventListener("click", () => { if (peli) peli.nappiPainettu(); });
+
+  function kaynnistaPeliData(peliData) {
+    if (peli) peli.tuhoa();
+    $("loki").innerHTML = "";
+    peli = new PELI.Peli(cv, peliData, { onState, onViesti, kosketusNapit });
+    lokiin("Peli käynnistetty. Kirjoita AA coodia ohjataksesi Akurobottia.", "sys");
+  }
+
+  function kaynnista() {
+    const koodi = $("coodi").value;
+    try {
+      const rakennettu = tulkki.rakennaPeli(koodi);
+      const peliData = PELI.rakennaPeliData(rakennettu, cv.clientHeight || 480);
+      kaynnistaPeliData(peliData);
+      statusViesti(`Peli “${peliData.nimi}” luotu (${peliData.tasot.length} taso).`, "ok");
+    } catch (e) {
+      if (e instanceof AA.AAVirhe) statusViesti("AA coodi virhe: " + e.message, "virhe");
+      else { statusViesti("Virhe: " + e.message, "virhe"); throw e; }
+    }
+  }
+  $("kaynnista").addEventListener("click", kaynnista);
+
+  function ajaKonsoli() {
+    const teksti = $("syote").value.trim();
+    if (!teksti) return;
+    $("syote").value = "";
+    lokiin("aa> " + teksti, "kaiku");
+    if (!peli) { lokiin("Käynnistä ensin peli.", "v"); return; }
+    const tulos = tulkki.ajaLive(teksti, peli.api());
+    for (const r of tulos.rivit) lokiin(r);
+    if (tulos.virhe) lokiin("AA coodi virhe: " + tulos.virhe, "v");
+  }
+  $("aja").addEventListener("click", ajaKonsoli);
+  $("syote").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ajaKonsoli(); } });
+
+  function asetaVinkit(vinkit) {
+    nykyisetVinkit = vinkit || [];
+    const sailio = $("pikanapit");
+    sailio.innerHTML = "";
+    nykyisetVinkit.forEach((v) => {
+      const b = document.createElement("button");
+      b.textContent = v.length > 34 ? v.slice(0, 32) + "…" : v;
+      b.title = v;
+      b.addEventListener("click", () => { $("syote").value = v; $("syote").focus(); });
+      sailio.appendChild(b);
+    });
+  }
+
+  function rakennaNaytelista() {
+    const lista = $("naytelista");
+    NAYTTEET.forEach((n) => {
+      const b = document.createElement("button");
+      b.className = "nayte";
+      b.innerHTML = `<b></b><span></span>`;
+      b.querySelector("b").textContent = n.nimi;
+      b.querySelector("span").textContent = n.kuvaus;
+      b.addEventListener("click", () => {
+        $("coodi").value = n.coodi;
+        asetaVinkit(n.vinkit);
+        kaynnista();
+      });
+      lista.appendChild(b);
+    });
+  }
+
+  rakennaNaytelista();
+  // Load the first sample by default.
+  $("coodi").value = NAYTTEET[0].coodi;
+  asetaVinkit(NAYTTEET[0].vinkit);
+  // Defer first start until layout settles so the canvas has a size.
+  requestAnimationFrame(() => requestAnimationFrame(kaynnista));
+})();
+</script>
+</body>
+</html>

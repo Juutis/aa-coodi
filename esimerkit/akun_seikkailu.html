@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Akun suuri seikkailu</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0c0f1a; color: #eef2ff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  header { padding: 8px 14px; display: flex; gap: 14px; align-items: baseline;
+    background: #141a2e; border-bottom: 1px solid #263154; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 700; }
+  header .taso { font-size: 13px; color: #9fb0d8; }
+  header .oikea { margin-left: auto; font-size: 12px; color: #7f8db5; }
+  #cv { flex: 1; width: 100%; display: block; touch-action: none; background: #000; }
+  .viesti { position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+    background: rgba(8,10,20,.82); padding: 20px; }
+  .viesti.nakyy { display: grid; }
+  .kortti { max-width: 460px; }
+  .kortti h2 { margin: 0 0 8px; font-size: 26px; }
+  .kortti p { margin: 6px 0; color: #c3cdeb; line-height: 1.5; }
+  .kortti b { color: #ffd76a; }
+  button { margin-top: 14px; font: inherit; font-weight: 700; color: #0c0f1a;
+    background: #ffd05a; border: 0; border-radius: 10px; padding: 11px 22px; cursor: pointer; }
+  button:hover { background: #ffdd80; }
+  .ohje { font-size: 12px; color: #8a97c2; margin-top: 10px; }
+  #kosketus { position: absolute; left: 0; right: 0; bottom: 0; display: none;
+    justify-content: space-between; padding: 14px; pointer-events: none; }
+  #kosketus .ryhma { display: flex; gap: 12px; }
+  #kosketus b { pointer-events: auto; width: 62px; height: 62px; border-radius: 50%;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
+    display: grid; place-items: center; font-size: 24px; user-select: none; }
+  @media (pointer: coarse) { #kosketus { display: flex; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>Akun suuri seikkailu</h1>
+    <span class="taso" id="tasoNimi"></span>
+    <span class="oikea" id="tila"></span>
+  </header>
+  <canvas id="cv"></canvas>
+  <div class="viesti" id="viesti">
+    <div class="kortti">
+      <h2 id="vOtsikko"></h2>
+      <div id="vTeksti"></div>
+      <button id="vNappi">Aloita</button>
+      <div class="ohje">Liiku: ← → tai A/D &nbsp;·&nbsp; Hyppää: ↑ / W / väli &nbsp;·&nbsp; Hyökkää: hyppää vihollisen päälle</div>
+    </div>
+  </div>
+  <div id="kosketus">
+    <div class="ryhma">
+      <b data-nap="vasen">◀</b><b data-nap="oikea">▶</b>
+    </div>
+    <div class="ryhma">
+      <b data-nap="hyppy">▲</b>
+    </div>
+  </div>
+</div>
+<script>
+const PELI = {"nimi": "Akun suuri seikkailu", "tasot": [{"numero": 1, "nimi": "Hanhivaara", "pituus": 4275, "metrit": 4750, "viholliset": [492, 638, 782, 928, 1072, 1218, 1362, 1508, 1652, 1798, 1942, 2088, 2232, 2378, 2522, 2668, 2812, 2958, 3102, 3248, 3392, 3538, 3682], "vihollisMaara": 23, "bosHp": 99, "maa": "#d9b24a", "maaTumma": "#b8912f", "ilma": "#3a4252", "ilmaVaalea": "#1f2430", "maaTeksti": "Hiekka maasto", "ilmaTeksti": "Hiekka myrskyn peitossa", "kuvaus": ""}, {"numero": 2, "nimi": "Kuun pinta", "pituus": 1800, "metrit": 2000, "viholliset": [474, 581, 689, 796, 904, 1011, 1119, 1226], "vihollisMaara": 8, "bosHp": 12, "maa": "#b5b5bd", "maaTumma": "#8f8f99", "ilma": "#0b0b2a", "ilmaVaalea": "#05051a", "maaTeksti": "Kuun pinta", "ilmaTeksti": "Tähdet", "kuvaus": ""}]};
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const G = 2000, HYPPY = 760, NOPEUS = 300, PELAAJA_W = 30, PELAAJA_H = 44, MAA_KORKEUS = 70;
+
+let W = 0, H = 0;
+function mitoita() {
+  const r = cv.getBoundingClientRect();
+  W = cv.width = Math.floor(r.width); H = cv.height = Math.floor(r.height);
+}
+window.addEventListener("resize", mitoita);
+
+const nappi = {};
+const kartta = { ArrowLeft:"vasen", KeyA:"vasen", ArrowRight:"oikea", KeyD:"oikea",
+  ArrowUp:"hyppy", KeyW:"hyppy", Space:"hyppy" };
+addEventListener("keydown", e => { if (kartta[e.code]) { nappi[kartta[e.code]] = true; e.preventDefault(); } });
+addEventListener("keyup", e => { if (kartta[e.code]) { nappi[kartta[e.code]] = false; e.preventDefault(); } });
+document.querySelectorAll("#kosketus b").forEach(el => {
+  const n = el.dataset.nap;
+  const alas = e => { nappi[n] = true; e.preventDefault(); };
+  const ylos = e => { nappi[n] = false; e.preventDefault(); };
+  el.addEventListener("touchstart", alas); el.addEventListener("touchend", ylos);
+  el.addEventListener("mousedown", alas); el.addEventListener("mouseup", ylos);
+  el.addEventListener("mouseleave", ylos);
+});
+
+let tasoIdx = 0, taso = null, pelaaja = null, viholliset = [], bos = null, kamera = 0, elossa = true;
+const viesti = document.getElementById("viesti");
+const vOtsikko = document.getElementById("vOtsikko"), vTeksti = document.getElementById("vTeksti");
+const vNappi = document.getElementById("vNappi");
+
+function lataaTaso(i) {
+  taso = PELI.tasot[i]; tasoIdx = i; kamera = 0; elossa = true;
+  pelaaja = { x: 60, y: 0, vx: 0, vy: 0, maassa: false, hp: 3, suunta: 1, kuolematon: 0 };
+  pelaaja.y = H - MAA_KORKEUS - PELAAJA_H;
+  viholliset = taso.viholliset.map(x => ({
+    x, y: H - MAA_KORKEUS - 34, w: 32, h: 34, vx: 55 * (Math.random() < .5 ? -1 : 1),
+    koti: x, elossa: true,
+  }));
+  bos = taso.bosHp > 0
+    ? { x: taso.pituus - 160, y: H - MAA_KORKEUS - 80, w: 64, h: 80, hp: taso.bosHp,
+        maxHp: taso.bosHp, vx: -70, osui: 0 }
+    : null;
+  document.getElementById("tasoNimi").textContent = "Taso " + taso.numero + ": " + taso.nimi;
+  paivitaTila();
+}
+
+function paivitaTila() {
+  const vih = viholliset.filter(v => v.elossa).length;
+  let s = "❤".repeat(Math.max(0, pelaaja.hp)) + "   Viholliset: " + vih + "/" + taso.vihollisMaara;
+  if (bos) s += "   Bossi: " + Math.max(0, bos.hp) + "/" + bos.maxHp;
+  document.getElementById("tila").textContent = s;
+}
+
+function nayta(otsikko, teksti, nappiTeksti, toiminto) {
+  vOtsikko.textContent = otsikko; vTeksti.innerHTML = teksti;
+  vNappi.textContent = nappiTeksti; vNappi.onclick = toiminto;
+  viesti.classList.add("nakyy");
+}
+function piilota() { viesti.classList.remove("nakyy"); }
+
+function osuu(a, b) {
+  return a.x < b.x + b.w && a.x + (a.w||PELAAJA_W) > b.x && a.y < b.y + b.h && a.y + (a.h||PELAAJA_H) > b.y;
+}
+
+function paivita(dt) {
+  if (!elossa) return;
+  const p = pelaaja;
+  p.vx = (nappi.oikea ? NOPEUS : 0) - (nappi.vasen ? NOPEUS : 0);
+  if (p.vx) p.suunta = p.vx > 0 ? 1 : -1;
+  if (nappi.hyppy && p.maassa) { p.vy = -HYPPY; p.maassa = false; }
+  p.vy += G * dt;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.x < 0) p.x = 0;
+  if (p.x > taso.pituus - PELAAJA_W) p.x = taso.pituus - PELAAJA_W;
+  const lattia = H - MAA_KORKEUS - PELAAJA_H;
+  if (p.y >= lattia) { p.y = lattia; p.vy = 0; p.maassa = true; }
+  if (p.kuolematon > 0) p.kuolematon -= dt;
+
+  for (const v of viholliset) {
+    if (!v.elossa) continue;
+    v.x += v.vx * dt;
+    if (Math.abs(v.x - v.koti) > 90) v.vx *= -1;
+    if (osuu(p, v)) {
+      if (p.vy > 0 && p.y + PELAAJA_H - p.vy * dt <= v.y + 10) {
+        v.elossa = false; p.vy = -HYPPY * 0.6; paivitaTila();
+      } else { vahingoita(); }
+    }
+  }
+
+  if (bos && bos.hp > 0) {
+    bos.x += bos.vx * dt;
+    if (bos.x < taso.pituus - 340 || bos.x > taso.pituus - 90) bos.vx *= -1;
+    if (bos.osui > 0) bos.osui -= dt;
+    if (osuu(p, bos)) {
+      if (p.vy > 0 && p.y + PELAAJA_H - p.vy * dt <= bos.y + 20) {
+        if (bos.osui <= 0) { bos.hp--; bos.osui = 0.5; paivitaTila(); }
+        p.vy = -HYPPY * 0.7;
+        if (bos.hp <= 0) p.vy = -HYPPY * 0.5;
+      } else { vahingoita(); }
+    }
+  }
+
+  const bosElossa = bos && bos.hp > 0;
+  const vihElossa = viholliset.some(v => v.elossa);
+  if (!bosElossa && (bos || !vihElossa) && p.x > taso.pituus - 120) voitaTaso();
+
+  const tavoite = p.x - W * 0.35;
+  kamera += (Math.max(0, Math.min(tavoite, taso.pituus - W)) - kamera) * Math.min(1, dt * 8);
+  if (kamera < 0) kamera = 0;
+}
+
+function vahingoita() {
+  if (pelaaja.kuolematon > 0) return;
+  pelaaja.hp--; pelaaja.kuolematon = 1.2; pelaaja.vy = -HYPPY * 0.5;
+  pelaaja.vx = -pelaaja.suunta * 260; paivitaTila();
+  if (pelaaja.hp <= 0) haviaTaso();
+}
+
+function haviaTaso() {
+  elossa = false;
+  nayta("Peli ohi", "Aku hävisi tasolla <b>" + taso.numero + "</b>.", "Yritä uudelleen", () => { piilota(); lataaTaso(tasoIdx); });
+}
+
+function voitaTaso() {
+  elossa = false;
+  if (tasoIdx + 1 < PELI.tasot.length) {
+    nayta("Taso " + taso.numero + " läpäisty!", "Hienoa! Seuraavaksi: <b>" + PELI.tasot[tasoIdx+1].nimi + "</b>.",
+      "Seuraava taso", () => { piilota(); lataaTaso(tasoIdx + 1); });
+  } else {
+    nayta("Voitit pelin! 🏆", "Läpäisit pelin <b>" + PELI.nimi + "</b>. Hyvin coodattu!",
+      "Pelaa alusta", () => { piilota(); lataaTaso(0); });
+  }
+}
+
+function suorakaide(x, y, w, h, vari) { ctx.fillStyle = vari; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+
+function piirra() {
+  const grd = ctx.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, taso.ilma); grd.addColorStop(1, taso.ilmaVaalea);
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+
+  ctx.save(); ctx.translate(-Math.round(kamera), 0);
+
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < taso.pituus; i += 260) {
+    const hx = i - (kamera * 0.3) % 260;
+    suorakaide(i + 40, H - MAA_KORKEUS - 120, 150, 120, taso.maaTumma);
+  }
+  ctx.globalAlpha = 1;
+
+  suorakaide(0, H - MAA_KORKEUS, taso.pituus, MAA_KORKEUS, taso.maa);
+  suorakaide(0, H - MAA_KORKEUS, taso.pituus, 8, taso.maaTumma);
+
+  ctx.fillStyle = "#ffe27a"; ctx.fillRect(taso.pituus - 60, H - MAA_KORKEUS - 110, 6, 110);
+  ctx.fillStyle = "#ff5a7a";
+  ctx.beginPath(); ctx.moveTo(taso.pituus - 54, H - MAA_KORKEUS - 110);
+  ctx.lineTo(taso.pituus - 20, H - MAA_KORKEUS - 95); ctx.lineTo(taso.pituus - 54, H - MAA_KORKEUS - 80);
+  ctx.closePath(); ctx.fill();
+
+  for (const v of viholliset) {
+    if (!v.elossa) continue;
+    suorakaide(v.x, v.y, v.w, v.h, "#c0392b");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(v.x + 6, v.y + 8, 6, 6); ctx.fillRect(v.x + 20, v.y + 8, 6, 6);
+  }
+
+  if (bos && bos.hp > 0) {
+    suorakaide(bos.x, bos.y, bos.w, bos.h, bos.osui > 0 ? "#ff8a3a" : "#7d2fb8");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(bos.x + 12, bos.y + 18, 12, 10); ctx.fillRect(bos.x + 40, bos.y + 18, 12, 10);
+    ctx.fillStyle = "#1a1030"; ctx.fillRect(bos.x + 16, bos.y + 46, 32, 8);
+  }
+
+  const p = pelaaja;
+  if (!(p.kuolematon > 0 && Math.floor(p.kuolematon * 12) % 2)) {
+    suorakaide(p.x, p.y, PELAAJA_W, PELAAJA_H, "#2e74c9");
+    suorakaide(p.x + 3, p.y - 10, PELAAJA_W - 6, 14, "#f2c14e");
+    ctx.fillStyle = "#1a3a66";
+    const sx = p.suunta > 0 ? p.x + PELAAJA_W - 9 : p.x + 3;
+    ctx.fillRect(sx, p.y + 8, 6, 6);
+  }
+
+  ctx.restore();
+}
+
+let edellinen = 0;
+function silmukka(t) {
+  const dt = Math.min(0.033, (t - edellinen) / 1000 || 0); edellinen = t;
+  if (!viesti.classList.contains("nakyy")) { paivita(dt); }
+  if (taso) piirra();
+  requestAnimationFrame(silmukka);
+}
+
+function alkuteksti() {
+  const t = PELI.tasot[0];
+  let kuvaus = [t.kuvaus, t.maaTeksti && "maa: " + t.maaTeksti, t.ilmaTeksti && "ilma: " + t.ilmaTeksti]
+    .filter(Boolean).join(" · ");
+  nayta(PELI.nimi,
+    "Tasoja: <b>" + PELI.tasot.length + "</b>" + (kuvaus ? "<br>" + kuvaus : ""),
+    "Aloita peli", () => { piilota(); lataaTaso(0); });
+}
+
+mitoita();
+lataaTaso(0);
+alkuteksti();
+requestAnimationFrame(silmukka);
+</script>
+</body>
+</html>
