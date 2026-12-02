@@ -61,12 +61,39 @@
   .kortti p { margin: 6px 0; color: #c3cdeb; line-height: 1.5; white-space: pre-line; }
   .ohje { font-size: 12px; color: #8a97c2; margin-top: 10px; }
 
+  .kauppa { position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+    background: rgba(8,10,20,.86); padding: 16px; overflow-y: auto; }
+  .kauppa.nakyy { display: grid; }
+  .kauppakortti { max-width: 460px; width: 100%; background: var(--paneeli);
+    border: 1px solid var(--reuna); border-radius: 12px; padding: 18px; }
+  .kauppakortti h2 { margin: 0 0 4px; }
+  .kraha { color: var(--himmea); margin-bottom: 12px; }
+  .kraha b { color: var(--korostus); }
+  .asekortti { display: flex; align-items: center; gap: 10px; text-align: left;
+    background: #0f1426; border: 1px solid var(--reuna); border-radius: 10px;
+    padding: 10px; margin-bottom: 8px; }
+  .asekortti .tiedot { flex: 1; }
+  .asekortti .nimi { font-weight: 700; font-size: 13.5px; }
+  .asekortti .kuv { font-size: 11.5px; color: var(--himmea); }
+  .asekortti button { padding: 8px 12px; font-weight: 700; white-space: nowrap; }
+  .asekortti .osta { background: var(--korostus); color: #0c0f1a; }
+  .asekortti .varusta { background: #2e74c9; color: #fff; }
+  .asekortti .omistettu { background: #0f1426; color: var(--ok); border: 1px solid var(--reuna); }
+  .asekortti button[disabled] { opacity: .5; cursor: not-allowed; }
+
   #kosketus { position: absolute; left: 0; right: 0; bottom: 0; display: none;
-    justify-content: space-between; padding: 14px; pointer-events: none; }
-  #kosketus .ryhma { display: flex; gap: 12px; }
-  #kosketus b { pointer-events: auto; width: 60px; height: 60px; border-radius: 50%;
+    justify-content: space-between; align-items: flex-end; padding: 14px; pointer-events: none; }
+  #kosketus b { pointer-events: auto; width: 54px; height: 54px; border-radius: 12px;
     background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
-    display: grid; place-items: center; font-size: 24px; user-select: none; }
+    display: grid; place-items: center; font-size: 22px; user-select: none; }
+  #kosketus .dpad { position: relative; width: 174px; height: 174px; }
+  #kosketus .dpad b { position: absolute; border-radius: 50%; }
+  #kosketus .dpad .yl { left: 60px; top: 0; }
+  #kosketus .dpad .al { left: 60px; bottom: 0; }
+  #kosketus .dpad .va { left: 0; top: 60px; }
+  #kosketus .dpad .oi { right: 0; top: 60px; }
+  #kosketus .toiminnot { display: flex; gap: 12px; }
+  #kosketus .toiminnot b { width: 60px; height: 60px; border-radius: 50%; }
   @media (pointer: coarse) { #kosketus { display: flex; } }
 
   .konsoli { border-top: 1px solid var(--reuna); background: var(--paneeli);
@@ -116,6 +143,7 @@
     <div class="hud" id="hud">
       <span class="kohta">❤ <b id="hudHp">3</b></span>
       <span class="kohta raha">Raha: <b id="hudRaha">0</b> €</span>
+      <span class="kohta">Ase: <b id="hudAse">Nyrkit</b></span>
       <span class="kohta"><b id="hudTaso">—</b></span>
       <span class="kohta" id="hudViholliset"></span>
       <span class="kohta" id="hudBos"></span>
@@ -128,12 +156,28 @@
           <h2 id="vOtsikko"></h2>
           <p id="vTeksti"></p>
           <button class="ensisijainen" id="vNappi">Aloita</button>
-          <div class="ohje">Liiku: ← → tai A/D · Hyppää: ↑ / W / väli · Tai ohjaa konsolilla alla.</div>
+          <div class="ohje">Liiku: WASD / nuolet · Hyökkää: väli tai J · Kauppa: E · Tai ohjaa konsolilla alla.</div>
+        </div>
+      </div>
+      <div class="kauppa" id="kauppa">
+        <div class="kauppakortti">
+          <h2 id="kOtsikko">Kauppa</h2>
+          <div class="kraha">Rahaa: <b id="kRaha">0</b> €</div>
+          <div id="kLista"></div>
+          <button class="ensisijainen" id="kSulje">Sulje (E)</button>
         </div>
       </div>
       <div id="kosketus">
-        <div class="ryhma"><b data-nap="vasen">◀</b><b data-nap="oikea">▶</b></div>
-        <div class="ryhma"><b data-nap="hyppy">▲</b></div>
+        <div class="ryhma dpad">
+          <b data-nap="ylos" class="yl">▲</b>
+          <b data-nap="vasen" class="va">◀</b>
+          <b data-nap="oikea" class="oi">▶</b>
+          <b data-nap="alas" class="al">▼</b>
+        </div>
+        <div class="ryhma toiminnot">
+          <b data-nap="kauppa">🛒</b>
+          <b data-nap="isku">⚔</b>
+        </div>
       </div>
     </div>
 
@@ -144,7 +188,7 @@
       </div>
       <div id="loki"></div>
       <div class="syote">
-        <input id="syote" placeholder="esim: Ot-yhteys: Akurobotti. Akurobotti kävele pankille." autocomplete="off" spellcheck="false">
+        <input id="syote" placeholder="esim: Akurobotti kävele pankille. tai: Osta: Kävelykeppi." autocomplete="off" spellcheck="false">
         <button id="aja">Aja</button>
       </div>
     </div>
@@ -183,11 +227,46 @@
   function onState(s) {
     $("hudHp").textContent = s.hp;
     $("hudRaha").textContent = s.raha;
+    $("hudAse").textContent = s.ase;
     $("hudTaso").textContent = `Taso ${s.taso}/${s.tasoMaara}: ${s.tasoNimi}`;
     $("hudViholliset").innerHTML = s.vihollisMaara
       ? `Viholliset: <b>${s.viholliset}/${s.vihollisMaara}</b>` : "";
-    $("hudBos").innerHTML = s.bos !== null ? `Bossi: <b>${s.bos}/${s.bosMax}</b>` : "";
+    $("hudBos").innerHTML = s.bos !== null ? `Pomo: <b>${s.bos}/${s.bosMax}</b>` : "";
   }
+
+  function onKauppa(k) {
+    const laatikko = $("kauppa");
+    if (!k) { laatikko.classList.remove("nakyy"); return; }
+    $("kOtsikko").textContent = "🛒 " + k.nimi;
+    $("kRaha").textContent = k.raha;
+    const lista = $("kLista");
+    lista.innerHTML = "";
+    k.aseet.forEach((a) => {
+      const kortti = document.createElement("div");
+      kortti.className = "asekortti";
+      const tiedot = document.createElement("div");
+      tiedot.className = "tiedot";
+      tiedot.innerHTML = `<div class="nimi"></div><div class="kuv"></div>`;
+      tiedot.querySelector(".nimi").textContent = a.nimi;
+      tiedot.querySelector(".kuv").textContent =
+        `${a.kuvaus} — vahinko ${a.vahinko}, ${a.tyyppi === "ammus" ? "kaukoase" : "lähiase"}`;
+      const b = document.createElement("button");
+      if (a.varattu) { b.textContent = "Käytössä"; b.className = "omistettu"; b.disabled = true; }
+      else if (a.omistettu) { b.textContent = "Varusta"; b.className = "varusta"; }
+      else { b.textContent = `Osta ${a.hinta} €`; b.className = "osta"; b.disabled = k.raha < a.hinta; }
+      b.addEventListener("click", () => {
+        if (!peli) return;
+        const tulos = peli.osta(a.avain);
+        if (tulos.ok) lokiin(tulos.viesti, "sys");
+        else lokiin("Kauppa: " + tulos.syy, "v");
+      });
+      kortti.appendChild(tiedot);
+      kortti.appendChild(b);
+      lista.appendChild(kortti);
+    });
+    laatikko.classList.add("nakyy");
+  }
+  $("kSulje").addEventListener("click", () => { if (peli) peli.suljeKauppa(); });
 
   function onViesti(v) {
     const laatikko = $("viesti");
@@ -203,7 +282,8 @@
   function kaynnistaPeliData(peliData) {
     if (peli) peli.tuhoa();
     $("loki").innerHTML = "";
-    peli = new PELI.Peli(cv, peliData, { onState, onViesti, kosketusNapit });
+    onKauppa(null);
+    peli = new PELI.Peli(cv, peliData, { onState, onViesti, onKauppa, kosketusNapit });
     lokiin("Peli käynnistetty. Kirjoita AA coodia ohjataksesi Akurobottia.", "sys");
   }
 
@@ -211,7 +291,7 @@
     const koodi = $("coodi").value;
     try {
       const rakennettu = tulkki.rakennaPeli(koodi);
-      const peliData = PELI.rakennaPeliData(rakennettu, cv.clientHeight || 480);
+      const peliData = PELI.rakennaPeliData(rakennettu);
       kaynnistaPeliData(peliData);
       statusViesti(`Peli “${peliData.nimi}” luotu (${peliData.tasot.length} taso).`, "ok");
     } catch (e) {

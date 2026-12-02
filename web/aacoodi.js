@@ -17,6 +17,8 @@
     ["BOS", "pää\\s*bos\\s*-\\s*(?<bos>kyllä|ei)(?![\\wäöåÄÖÅ])"],
     ["KET", "ket(?=\\s*:)"],
     ["PANKKI", "pankki(?=\\s*:)"],
+    ["KAUPPA", "kauppa(?=\\s*:)"],
+    ["OSTA", "osta(?=\\s*:)"],
     ["RAHA", "raha(?=\\s*:\\s*\\d)"],
     ["MAA", "maa(?=\\s*:)"],
     ["ILMA", "ilma(?=\\s*:)"],
@@ -42,7 +44,8 @@
   const LOPUTON = /\b(?:loputo\w*|loputto\w*|ikuisesti|ikuinen)\b/iu;
   const LIIKE = /\b(?:kävele|kävelee|kulku|kulje|kulkee|liiku|liikkuu|juokse|juoksee|mene|menee|tule|tulee|tuleppas)\b/iu;
   const SEIS = /\b(?:seis|pysähdy|pysähtyy|stop|lopeta)\b/iu;
-  const HYPPY = /\b(?:hyppää|hyppaa|hyppy|hyppii|loikkaa)\b/iu;
+  const HYPPY = /\b(?:hyppää|hyppaa|hyppy|hyppii|loikkaa)(?![\wäöåÄÖÅ])/iu;
+  const HYOKKAA = /\b(?:hyökkää|hyokkaa|lyö|lyo|isku|iske|ammu|ammuu|hakkaa|iskee)(?![\wäöåÄÖÅ])/iu;
   const SANO = /\bsano\w*/iu;
   const TAIVUTETTU = /(?:iin|seen|hin|lle|lta|ltä|ssa|ssä|sta|stä|lla|llä)$/iu;
   const MEGA_T_METREINA = 50;
@@ -130,6 +133,7 @@
     const ennen = siivoa(liikkeet.length ? etu.slice(0, liikkeet[0].index) : etu);
     if (ennen) {
       if (SEIS.test(ennen)) toiminnot.push(["seis", ""]);
+      else if (HYOKKAA.test(ennen)) toiminnot.push(["hyokkaa", ""]);
       else if (HYPPY.test(ennen)) toiminnot.push(["hyppaa", ""]);
       else toiminnot.push(["tee", ennen]);
     }
@@ -221,6 +225,7 @@
             kestavyys: null,
             kentta: {},
             pankit: [],
+            kaupat: [],
           };
           this.peli.tasot.push(this.taso);
           this.kenttaKohde = this.taso.kentta;
@@ -267,6 +272,14 @@
           this.taso.pankit[this.taso.pankit.length - 1].raha = parseInt(n[0], 10);
           break;
         }
+        case "KAUPPA": {
+          this._vaadiTaso("Kauppa");
+          if (!lause.arvo) throw new AAVirhe("Kauppa tarvitsee nimen, esim: Kauppa: Ankkalinnan asekauppa.");
+          this.taso.kaupat.push({ nimi: lause.arvo });
+          break;
+        }
+        case "OSTA":
+          throw new AAVirhe("Osta toimii pelin sisäisessä konsolissa, ei pelin luonnissa.");
         case "KET":
           if (lause.arvo) this.kenttaKohde.kuvaus = lause.arvo;
           break;
@@ -401,6 +414,12 @@
           tila.virus.vaara = a === "max" || a === "maximi" || a === "maksimi" ? "Max" : (parseInt(lause.arvo, 10) || 0);
           break;
         }
+        case "OSTA": {
+          if (!lause.arvo) throw new AAVirhe("Kerro mitä ostetaan, esim: Osta: Kävelykeppi.");
+          const tulos = api.osta(lause.arvo);
+          sano(tulos.ok ? tulos.viesti : `Ei onnistunut: ${tulos.syy}`);
+          break;
+        }
         case "CR":
           throw new AAVirhe("Cr-peli luodaan yläkentässä, ei pelin sisällä.");
         default:
@@ -421,6 +440,9 @@
         } else if (laji === "seis") {
           api.seis();
           sano("[Akurobotti] pysähtyy.");
+        } else if (laji === "hyokkaa") {
+          const t = api.hyokkaa();
+          sano(`[Akurobotti] ${t}`);
         } else if (laji === "hyppaa") {
           api.hyppaa();
           sano("[Akurobotti] hyppää.");
@@ -459,7 +481,7 @@
     let laite = "Akurobotti";
     if (osat.length) {
       const eka = osat[0];
-      if (LIIKE.test(eka) || SANO.test(eka) || SEIS.test(eka) || HYPPY.test(eka)) {
+      if (LIIKE.test(eka) || SANO.test(eka) || SEIS.test(eka) || HYPPY.test(eka) || HYOKKAA.test(eka)) {
         const [l, ...loput] = eka.split(/\s+/);
         laite = l;
         osat[0] = loput.join(" ");
